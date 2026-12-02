@@ -504,11 +504,14 @@ enum NuvioAppTab: String, CaseIterable, Hashable {
     case home = "Home"
     case search = "Search"
     case library = "Library"
+    case read = "Read"
     case liveTv = "LiveTv"
     case settings = "Settings"
 
     var fallbackTitle: String {
         switch self {
+        case .read:
+            return "Read"
         case .liveTv:
             return "Live TV"
         default:
@@ -521,6 +524,7 @@ enum NuvioAppTab: String, CaseIterable, Hashable {
         case "home": return .home
         case "search": return .search
         case "library": return .library
+        case "read": return .read
         case "livetv", "live_tv", "live tv": return .liveTv
         case "settings", "profile": return .settings
         default: return nil
@@ -532,6 +536,7 @@ enum NuvioAppTab: String, CaseIterable, Hashable {
         case .home: return "NuvioTabHome"
         case .search: return "NuvioTabSearch"
         case .library: return "NuvioTabLibrary"
+        case .read: return "NuvioTabRead"
         case .liveTv: return "NuvioTabLiveTv"
         case .settings: return "NuvioTabProfile"
         }
@@ -542,6 +547,7 @@ enum NuvioAppTab: String, CaseIterable, Hashable {
         case .home: return "house.fill"
         case .search: return "magnifyingglass"
         case .library: return "rectangle.stack.fill"
+        case .read: return "book.fill"
         case .liveTv: return "tv.fill"
         case .settings: return "person.crop.circle.fill"
         }
@@ -1047,6 +1053,7 @@ final class AppNavigationCoordinator: ObservableObject {
     let homeCoordinator = TabNavigationCoordinator()
     let searchCoordinator = TabNavigationCoordinator()
     let libraryCoordinator = TabNavigationCoordinator()
+    let readCoordinator = TabNavigationCoordinator()
     let liveTvCoordinator = TabNavigationCoordinator()
     let settingsCoordinator = TabNavigationCoordinator()
     let appGateController = AppGateController()
@@ -1085,7 +1092,7 @@ final class AppNavigationCoordinator: ObservableObject {
     }
 
     private var allCoordinators: [TabNavigationCoordinator] {
-        [homeCoordinator, searchCoordinator, libraryCoordinator, liveTvCoordinator, settingsCoordinator]
+        [homeCoordinator, searchCoordinator, libraryCoordinator, readCoordinator, liveTvCoordinator, settingsCoordinator]
     }
 
     var availableTabs: [NuvioAppTab] {
@@ -1166,6 +1173,7 @@ final class AppNavigationCoordinator: ObservableObject {
         case .home: return homeCoordinator
         case .search: return searchCoordinator
         case .library: return libraryCoordinator
+        case .read: return readCoordinator
         case .liveTv: return liveTvCoordinator
         case .settings: return settingsCoordinator
         }
@@ -1198,6 +1206,7 @@ final class AppNavigationCoordinator: ObservableObject {
             .home: home,
             .search: search,
             .library: library,
+            .read: NuvioAppTab.read.fallbackTitle,
             .liveTv: NuvioAppTab.liveTv.fallbackTitle,
             .settings: profile,
         ]

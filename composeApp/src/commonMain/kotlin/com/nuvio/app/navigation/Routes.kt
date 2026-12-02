@@ -170,3 +170,24 @@ data class PlayerRoute(
     override val hidesNavigationBar: Boolean
         get() = true
 }
+
+@Serializable
+data object MangaBrowseRoute : AppRoute
+
+@Serializable
+data object MusicRoute : AppRoute
+
+@Serializable
+data object MusicPlayerRoute : AppRoute {
+    override val hidesNavigationBar: Boolean
+        get() = true
+}
+
+@Serializable
+data object AudiobooksRoute : AppRoute
+
+@Serializable
+data class AudiobookDetailRoute(
+    val bookId: String,
+    override val title: String? = null,
+) : AppRoute

@@ -366,6 +366,62 @@ actual object PluginRepository {
         respectSearchPause = true,
     )
 
+    actual suspend fun getReadingCatalog(
+        scraper: PluginScraper,
+        mediaType: String,
+        page: Int,
+    ): Result<List<PluginReadingItem>> = runCatching {
+        PluginRuntime.getReadingCatalog(
+            code = scraper.code,
+            scraperId = scraper.id,
+            mediaType = normalizePluginType(mediaType),
+            page = page,
+        )
+    }
+
+    actual suspend fun searchReading(
+        scraper: PluginScraper,
+        query: String,
+        mediaType: String,
+        page: Int,
+    ): Result<List<PluginReadingItem>> = runCatching {
+        PluginRuntime.searchReading(
+            code = scraper.code,
+            scraperId = scraper.id,
+            query = query,
+            mediaType = normalizePluginType(mediaType),
+            page = page,
+        )
+    }
+
+    actual suspend fun getReadingChapters(
+        scraper: PluginScraper,
+        itemId: String,
+        mediaType: String,
+    ): Result<List<PluginReadingChapter>> = runCatching {
+        PluginRuntime.getReadingChapters(
+            code = scraper.code,
+            scraperId = scraper.id,
+            itemId = itemId,
+            mediaType = normalizePluginType(mediaType),
+        )
+    }
+
+    actual suspend fun getReadingContent(
+        scraper: PluginScraper,
+        itemId: String,
+        chapterId: String,
+        mediaType: String,
+    ): Result<PluginReadingContent> = runCatching {
+        PluginRuntime.getReadingContent(
+            code = scraper.code,
+            scraperId = scraper.id,
+            itemId = itemId,
+            chapterId = chapterId,
+            mediaType = normalizePluginType(mediaType),
+        )
+    }
+
     private suspend fun executeScraperInternal(
         scraper: PluginScraper,
         tmdbId: String,

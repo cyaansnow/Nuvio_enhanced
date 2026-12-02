@@ -81,6 +81,7 @@ internal class FloatingNavigationItem(
     val onClick: () -> Unit,
     val icon: ImageVector? = null,
     val drawable: DrawableResource? = null,
+    val triggersSelection: Boolean = true,
     val content: (@Composable (onClick: () -> Unit, defaultIconColorOverride: Color?) -> Unit)? = null,
 )
 
@@ -665,8 +666,15 @@ internal suspend fun PointerInputScope.detectJellyTabGestures(
                     val visualIndex = motion.finish()
                     val items = currentItems()
                     val logicalIndex = logicalNavIndex(visualIndex, items.size, isRtl())
+                    val targetItem = items.getOrNull(logicalIndex)
                     finished = true
-                    items.getOrNull(logicalIndex)?.onClick?.invoke()
+                    if (targetItem != null && !targetItem.triggersSelection) {
+                        val selectedIndex = items.indexOfFirst { it.selected }
+                        if (selectedIndex >= 0) {
+                            motion.select(visualNavIndex(selectedIndex, items.size, isRtl()))
+                        }
+                    }
+                    targetItem?.onClick?.invoke()
                     change.consume()
                     break
                 }

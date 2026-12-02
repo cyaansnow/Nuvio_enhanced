@@ -130,6 +130,8 @@ open class MainActivity : AppCompatActivity() {
         ServerConfigurationStorage.initialize(applicationContext)
         LibraryStorage.initialize(applicationContext)
         LiveTvStorage.initialize(applicationContext)
+        com.nuvio.app.features.audio.AudioPlaybackEngine.initialize(applicationContext)
+        handleAudioNotificationIntent(intent)
         AppFileCache.initialize(applicationContext)
         WatchedStorage.initialize(applicationContext)
         MetaScreenSettingsStorage.initialize(applicationContext)
@@ -226,6 +228,7 @@ open class MainActivity : AppCompatActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
+        handleAudioNotificationIntent(intent)
         if (contentReady) handleIncomingAppIntent(intent)
     }
 
@@ -257,6 +260,13 @@ open class MainActivity : AppCompatActivity() {
             return
         }
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+    }
+
+    private fun handleAudioNotificationIntent(intent: Intent?) {
+        if (intent?.getBooleanExtra(com.nuvio.app.features.audio.EXTRA_OPEN_AUDIO_PLAYER, false) == true) {
+            intent.removeExtra(com.nuvio.app.features.audio.EXTRA_OPEN_AUDIO_PLAYER)
+            com.nuvio.app.features.audio.AudioNotificationNavigation.requestOpenPlayer()
+        }
     }
 
     private fun handleIncomingAppIntent(intent: Intent?) {

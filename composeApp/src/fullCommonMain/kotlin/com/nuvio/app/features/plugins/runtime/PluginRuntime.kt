@@ -1,6 +1,10 @@
 package com.nuvio.app.features.plugins.runtime
 
 import com.nuvio.app.core.logging.InAppLogger
+import com.nuvio.app.features.plugins.PluginReadingChapter
+import com.nuvio.app.features.plugins.PluginReadingContent
+import com.nuvio.app.features.plugins.PluginReadingItem
+import com.nuvio.app.features.plugins.PluginReadingPage
 import com.nuvio.app.features.plugins.PluginRuntimeResult
 import com.nuvio.app.features.plugins.PluginStorage
 import com.nuvio.app.features.plugins.runtime.crypto.CryptoBridge
@@ -282,6 +286,271 @@ internal object PluginRuntime {
             }.filter { it.url.isNotBlank() }
         }.getOrElse { emptyList() }
     }
+
+    private suspend fun executeJsCall(
+        code: String,
+        scraperId: String,
+        callExpression: String,
+        fallbackJson: String = "[]",
+    ): String = withContext(Dispatchers.Default) {
+        val scraperSettingsJson = PluginStorage.loadScraperSettings(scraperId) ?: "{}"
+        val scraperSettingsMap = runCatching {
+            json.decodeFromString<Map<String, JsonElement>>(scraperSettingsJson)
+        }.getOrElse { emptyMap() }
+
+        withTimeout(PLUGIN_TIMEOUT_MS) {
+            val jsRuntime = JsRuntime()
+            val deferred = CompletableDeferred<String>()
+            val domBridge = DomBridge()
+            val hostRegistry = HostApiRegistry().apply {
+                addModule(
+                    HostFunctions(
+                        scraperId = scraperId,
+                        scraperSettingsJson = JsonObject(scraperSettingsMap).toString(),
+                        onResult = { deferred.complete(it) },
+                    ),
+                )
+                addModule(FetchBridge())
+                addModule(UrlBridge())
+                addModule(CryptoBridge())
+                addModule(WasmBridge())
+                addModule(domBridge)
+            }
+
+            try {
+                jsRuntime.use {
+                    hostRegistry.registerAll(this)
+                    evaluate<Any?>(JsBindings.staticPolyfillCode)
+                    val wrappedCode = """
+                        var module = { exports: {} };
+                        var exports = module.exports;
+                        (function() {
+                            $code
+                        })();
+                    """.trimIndent()
+                    evaluate<Any?>(wrappedCode)
+                    val callCode = """
+                        (async function() {
+                            try {
+                                $callExpression
+                            } catch (e) {
+                                console.error("Plugin reading call error:", e && e.message ? e.message : e);
+                                __capture_result(${JsonPrimitive(fallbackJson)});
+                            }
+                        })();
+                    """.trimIndent()
+                    evaluate<Any?>(callCode)
+                    deferred.await()
+                }
+                deferred.await()
+            } finally {
+                domBridge.clear()
+            }
+        }
+    }
+
+    suspend fun getReadingCatalog(
+        code: String,
+        scraperId: String,
+        mediaType: String,
+        page: Int,
+    ): List<PluginReadingItem> {
+        val mediaTypeArg = JsonPrimitive(mediaType).toString()
+        val raw = executeJsCall(
+            code = code,
+            scraperId = scraperId,
+            callExpression = """
+                var fn = module.exports.getReadingCatalog || globalThis.getReadingCatalog ||
+                         module.exports.getCatalog || globalThis.getCatalog ||
+                         module.exports.getPopular || globalThis.getPopular;
+                if (typeof fn !== 'function') {
+                    __capture_result("[]");
+                    return;
+                }
+                var res = await fn($mediaTypeArg, $page);
+                __capture_result(JSON.stringify(res || []));
+            """.trimIndent(),
+        )
+        return parseReadingItems(raw, scraperId, mediaType)
+    }
+
+    suspend fun searchReading(
+        code: String,
+        scraperId: String,
+        query: String,
+        mediaType: String,
+        page: Int,
+    ): List<PluginReadingItem> {
+        val queryArg = JsonPrimitive(query).toString()
+        val mediaTypeArg = JsonPrimitive(mediaType).toString()
+        val raw = executeJsCall(
+            code = code,
+            scraperId = scraperId,
+            callExpression = """
+                var fn = module.exports.searchReading || globalThis.searchReading ||
+                         module.exports.search || globalThis.search;
+                if (typeof fn !== 'function') {
+                    __capture_result("[]");
+                    return;
+                }
+                var res = await fn($queryArg, $mediaTypeArg, $page);
+                __capture_result(JSON.stringify(res || []));
+            """.trimIndent(),
+        )
+        return parseReadingItems(raw, scraperId, mediaType)
+    }
+
+    suspend fun getReadingChapters(
+        code: String,
+        scraperId: String,
+        itemId: String,
+        mediaType: String,
+    ): List<PluginReadingChapter> {
+        val itemIdArg = JsonPrimitive(itemId).toString()
+        val mediaTypeArg = JsonPrimitive(mediaType).toString()
+        val raw = executeJsCall(
+            code = code,
+            scraperId = scraperId,
+            callExpression = """
+                var fn = module.exports.getReadingChapters || globalThis.getReadingChapters ||
+                         module.exports.getChapters || globalThis.getChapters;
+                if (typeof fn !== 'function') {
+                    __capture_result("[]");
+                    return;
+                }
+                var res = await fn($itemIdArg, $mediaTypeArg);
+                __capture_result(JSON.stringify(res || []));
+            """.trimIndent(),
+        )
+        return parseReadingChapters(raw)
+    }
+
+    suspend fun getReadingContent(
+        code: String,
+        scraperId: String,
+        itemId: String,
+        chapterId: String,
+        mediaType: String,
+    ): PluginReadingContent {
+        val itemIdArg = JsonPrimitive(itemId).toString()
+        val chapterIdArg = JsonPrimitive(chapterId).toString()
+        val mediaTypeArg = JsonPrimitive(mediaType).toString()
+        val raw = executeJsCall(
+            code = code,
+            scraperId = scraperId,
+            fallbackJson = "{}",
+            callExpression = """
+                var fn = module.exports.getReadingContent || globalThis.getReadingContent ||
+                         module.exports.getChapterPages || globalThis.getChapterPages ||
+                         module.exports.getPages || globalThis.getPages ||
+                         module.exports.getBookContent || globalThis.getBookContent;
+                if (typeof fn !== 'function') {
+                    __capture_result("{}");
+                    return;
+                }
+                var res = await fn($itemIdArg, $chapterIdArg, $mediaTypeArg);
+                __capture_result(JSON.stringify(res || {}));
+            """.trimIndent(),
+        )
+        return parseReadingContent(raw)
+    }
+
+    private fun parseReadingItems(
+        rawJson: String,
+        scraperId: String,
+        defaultMediaType: String,
+    ): List<PluginReadingItem> = runCatching {
+        val array = json.parseToJsonElement(rawJson) as? JsonArray ?: return emptyList()
+        array.mapNotNull { element ->
+            val obj = element as? JsonObject ?: return@mapNotNull null
+            val id = obj.stringOrNull("id") ?: obj.stringOrNull("url") ?: return@mapNotNull null
+            val title = obj.stringOrNull("title") ?: obj.stringOrNull("name") ?: return@mapNotNull null
+            val tags = (obj["tags"] as? JsonArray)
+                ?.mapNotNull { it.jsonPrimitive.contentOrNull }
+                ?: emptyList()
+            PluginReadingItem(
+                id = id,
+                title = title,
+                coverUrl = obj.stringOrNull("coverUrl") ?: obj.stringOrNull("cover") ?: obj.stringOrNull("poster"),
+                author = obj.stringOrNull("author"),
+                description = obj.stringOrNull("description") ?: obj.stringOrNull("synopsis"),
+                mediaType = obj.stringOrNull("mediaType") ?: obj.stringOrNull("type") ?: defaultMediaType,
+                status = obj.stringOrNull("status"),
+                tags = tags,
+                provider = obj.stringOrNull("provider"),
+                scraperId = scraperId,
+            )
+        }
+    }.getOrElse { emptyList() }
+
+    private fun parseReadingChapters(rawJson: String): List<PluginReadingChapter> = runCatching {
+        val array = json.parseToJsonElement(rawJson) as? JsonArray ?: return emptyList()
+        array.mapNotNull { element ->
+            val obj = element as? JsonObject ?: return@mapNotNull null
+            val id = obj.stringOrNull("id") ?: obj.stringOrNull("url") ?: return@mapNotNull null
+            val title = obj.stringOrNull("title") ?: obj.stringOrNull("name") ?: "Chapter"
+            val chapterNumber = obj["chapterNumber"]?.jsonPrimitive?.contentOrNull?.toFloatOrNull()
+                ?: obj["chapter"]?.jsonPrimitive?.contentOrNull?.toFloatOrNull()
+            PluginReadingChapter(
+                id = id,
+                title = title,
+                chapterNumber = chapterNumber,
+                volume = obj.stringOrNull("volume"),
+                publishedAt = obj.stringOrNull("publishedAt") ?: obj.stringOrNull("date"),
+                pageCount = obj["pageCount"]?.jsonPrimitive?.intOrNull,
+                url = obj.stringOrNull("url"),
+            )
+        }
+    }.getOrElse { emptyList() }
+
+    private fun parseReadingContent(rawJson: String): PluginReadingContent = runCatching {
+        val parsed = json.parseToJsonElement(rawJson)
+        if (parsed is JsonArray) {
+            val pages = parsed.mapIndexedNotNull { index, el ->
+                when (el) {
+                    is JsonPrimitive -> el.contentOrNull?.takeIf { it.isNotBlank() }?.let {
+                        PluginReadingPage(index = index, imageUrl = it)
+                    }
+                    is JsonObject -> {
+                        val url = el.stringOrNull("imageUrl") ?: el.stringOrNull("url") ?: return@mapIndexedNotNull null
+                        val headers = (el["headers"] as? JsonObject)?.mapNotNull { (k, v) ->
+                            v.jsonPrimitive.contentOrNull?.let { k to it }
+                        }?.toMap()
+                        PluginReadingPage(index = el["index"]?.jsonPrimitive?.intOrNull ?: index, imageUrl = url, headers = headers)
+                    }
+                    else -> null
+                }
+            }
+            return PluginReadingContent(pages = pages)
+        }
+        val obj = parsed as? JsonObject ?: return PluginReadingContent()
+        val headers = (obj["headers"] as? JsonObject)?.mapNotNull { (k, v) ->
+            v.jsonPrimitive.contentOrNull?.let { k to it }
+        }?.toMap()
+        val pages = (obj["pages"] as? JsonArray)?.mapIndexedNotNull { index, el ->
+            when (el) {
+                is JsonPrimitive -> el.contentOrNull?.takeIf { it.isNotBlank() }?.let {
+                    PluginReadingPage(index = index, imageUrl = it, headers = headers)
+                }
+                is JsonObject -> {
+                    val url = el.stringOrNull("imageUrl") ?: el.stringOrNull("url") ?: return@mapIndexedNotNull null
+                    val pageHeaders = (el["headers"] as? JsonObject)?.mapNotNull { (k, v) ->
+                        v.jsonPrimitive.contentOrNull?.let { k to it }
+                    }?.toMap() ?: headers
+                    PluginReadingPage(index = el["index"]?.jsonPrimitive?.intOrNull ?: index, imageUrl = url, headers = pageHeaders)
+                }
+                else -> null
+            }
+        } ?: emptyList()
+
+        PluginReadingContent(
+            pages = pages,
+            textContent = obj.stringOrNull("textContent") ?: obj.stringOrNull("text") ?: obj.stringOrNull("content"),
+            htmlContent = obj.stringOrNull("htmlContent") ?: obj.stringOrNull("html"),
+            fileUrl = obj.stringOrNull("fileUrl") ?: obj.stringOrNull("url"),
+            headers = headers,
+        )
+    }.getOrElse { PluginReadingContent() }
 
     private fun JsonObject.stringOrNull(key: String): String? =
         this[key]?.jsonPrimitive?.contentOrNull?.takeIf { it.isNotBlank() && !it.contains("[object") }

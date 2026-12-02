@@ -31,3 +31,7 @@ dependencyResolutionManagement {
 include(":composeApp")
 include(":androidApp")
 include(":baselineprofile")
+include(":core:vyse-compat")
+include(":feature:manga")
+include(":feature:music")
+include(":feature:audiobooks")

@@ -40,4 +40,30 @@ expect object PluginRepository {
         season: Int?,
         episode: Int?,
     ): Result<List<PluginRuntimeResult>>
+
+    suspend fun getReadingCatalog(
+        scraper: PluginScraper,
+        mediaType: String,
+        page: Int = 1,
+    ): Result<List<PluginReadingItem>>
+
+    suspend fun searchReading(
+        scraper: PluginScraper,
+        query: String,
+        mediaType: String,
+        page: Int = 1,
+    ): Result<List<PluginReadingItem>>
+
+    suspend fun getReadingChapters(
+        scraper: PluginScraper,
+        itemId: String,
+        mediaType: String,
+    ): Result<List<PluginReadingChapter>>
+
+    suspend fun getReadingContent(
+        scraper: PluginScraper,
+        itemId: String,
+        chapterId: String,
+        mediaType: String,
+    ): Result<PluginReadingContent>
 }

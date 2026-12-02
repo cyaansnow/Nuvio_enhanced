@@ -50,4 +50,34 @@ actual object PluginRepository {
         episode: Int?,
     ): Result<List<PluginRuntimeResult>> =
         Result.failure(UnsupportedOperationException(getString(Res.string.plugins_error_unavailable_build)))
+
+    actual suspend fun getReadingCatalog(
+        scraper: PluginScraper,
+        mediaType: String,
+        page: Int,
+    ): Result<List<PluginReadingItem>> =
+        Result.failure(UnsupportedOperationException(getString(Res.string.plugins_error_unavailable_build)))
+
+    actual suspend fun searchReading(
+        scraper: PluginScraper,
+        query: String,
+        mediaType: String,
+        page: Int,
+    ): Result<List<PluginReadingItem>> =
+        Result.failure(UnsupportedOperationException(getString(Res.string.plugins_error_unavailable_build)))
+
+    actual suspend fun getReadingChapters(
+        scraper: PluginScraper,
+        itemId: String,
+        mediaType: String,
+    ): Result<List<PluginReadingChapter>> =
+        Result.failure(UnsupportedOperationException(getString(Res.string.plugins_error_unavailable_build)))
+
+    actual suspend fun getReadingContent(
+        scraper: PluginScraper,
+        itemId: String,
+        chapterId: String,
+        mediaType: String,
+    ): Result<PluginReadingContent> =
+        Result.failure(UnsupportedOperationException(getString(Res.string.plugins_error_unavailable_build)))
 }

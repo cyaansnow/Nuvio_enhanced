@@ -97,6 +97,43 @@ data class PluginSubtitleResult(
     val headers: Map<String, String>? = null
 )
 
+data class PluginReadingItem(
+    val id: String,
+    val title: String,
+    val coverUrl: String? = null,
+    val author: String? = null,
+    val description: String? = null,
+    val mediaType: String = "manga",
+    val status: String? = null,
+    val tags: List<String> = emptyList(),
+    val provider: String? = null,
+    val scraperId: String = "",
+)
+
+data class PluginReadingChapter(
+    val id: String,
+    val title: String,
+    val chapterNumber: Float? = null,
+    val volume: String? = null,
+    val publishedAt: String? = null,
+    val pageCount: Int? = null,
+    val url: String? = null,
+)
+
+data class PluginReadingPage(
+    val index: Int,
+    val imageUrl: String,
+    val headers: Map<String, String>? = null,
+)
+
+data class PluginReadingContent(
+    val pages: List<PluginReadingPage> = emptyList(),
+    val textContent: String? = null,
+    val htmlContent: String? = null,
+    val fileUrl: String? = null,
+    val headers: Map<String, String>? = null,
+)
+
 data class PluginsUiState(
     val pluginsEnabled: Boolean = true,
     val groupStreamsByRepository: Boolean = false,
@@ -214,5 +251,7 @@ internal fun StoredPluginScraper.restorePluginScraper(
 internal fun normalizePluginType(value: String): String =
     when (value.lowercase()) {
         "series", "show", "other" -> "tv"
+        "manga", "comic", "manhwa", "manhua", "webtoon" -> "manga"
+        "book", "books", "ebook", "novel", "lightnovel", "epub" -> "book"
         else -> value.lowercase()
     }

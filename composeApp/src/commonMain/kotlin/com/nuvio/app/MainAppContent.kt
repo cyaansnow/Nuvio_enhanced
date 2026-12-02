@@ -28,6 +28,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
@@ -135,6 +136,14 @@ import com.nuvio.app.features.library.toLibraryItem
 import com.nuvio.app.features.library.toMetaPreview
 import com.nuvio.app.features.livetv.LiveTvChannel
 import com.nuvio.app.features.livetv.LiveTvRepository
+import com.nuvio.app.features.audio.AudioKind
+import com.nuvio.app.features.audio.AudioNotificationNavigation
+import com.nuvio.app.features.audio.AudioPlaybackEngine
+import com.nuvio.app.features.vysehost.VyseAudiobookPlayerHost
+import com.nuvio.app.features.vysehost.VyseAudiobooksHost
+import com.nuvio.app.features.vysehost.VyseMangaHost
+import com.nuvio.app.features.vysehost.VyseMusicHost
+import com.nuvio.app.features.vysehost.VyseMusicPlayerHost
 import com.nuvio.app.features.livetv.LiveTvVodPlayback
 import com.nuvio.app.features.membership.MemberAccessRepository
 import com.nuvio.app.features.notifications.EpisodeReleaseNotificationsRepository
@@ -284,6 +293,28 @@ internal fun MainAppContent(
         val liveTvScrollToTopRequests = remember { MutableSharedFlow<Unit>(extraBufferCapacity = 1) }
         val settingsRootActionRequests = remember { MutableSharedFlow<Unit>(extraBufferCapacity = 1) }
         val currentRoute = navBackStack.lastOrNull() as? AppRoute
+        val audioOpenNonce by AudioNotificationNavigation.openPlayerNonce.collectAsStateWithLifecycle()
+        var handledAudioOpenNonce by rememberSaveable { mutableStateOf(0) }
+        LaunchedEffect(audioOpenNonce) {
+            if (audioOpenNonce > handledAudioOpenNonce) {
+                handledAudioOpenNonce = audioOpenNonce
+                val track = AudioPlaybackEngine.state.value.currentTrack
+                if (track != null) {
+                    if (track.kind == AudioKind.AUDIOBOOK && !track.parentId.isNullOrBlank()) {
+                        if (currentRoute !is AudiobookDetailRoute) {
+                            navController.navigate(
+                                AudiobookDetailRoute(
+                                    bookId = track.parentId,
+                                    title = track.subtitle,
+                                ),
+                            )
+                        }
+                    } else if (currentRoute !is MusicPlayerRoute) {
+                        navController.navigate(MusicPlayerRoute)
+                    }
+                }
+            }
+        }
         LaunchedEffect(currentRoute, posterNavigationEnabled) {
             val request = posterNavigation.active
             if (!posterNavigationEnabled || (request != null && currentRoute != request.to)) posterNavigation.clear()
@@ -1739,6 +1770,9 @@ internal fun MainAppContent(
                                     null
                                 },
                                 onHomescreenSettingsClick = { navController.navigate(HomescreenSettingsRoute(homescreenSettingsTitle)) },
+                                onOpenMangaClick = { navController.navigate(MangaBrowseRoute) },
+                                onOpenMusicClick = { navController.navigate(MusicRoute) },
+                                onOpenAudiobooksClick = { navController.navigate(AudiobooksRoute) },
                                 onMetaScreenSettingsClick = { navController.navigate(MetaScreenSettingsRoute(metaScreenSettingsTitle)) },
                                 onContinueWatchingSettingsClick = { navController.navigate(ContinueWatchingSettingsRoute(continueWatchingSettingsTitle)) },
                                 onAddonsSettingsClick = { navController.navigate(AddonsSettingsRoute(addonsSettingsTitle)) },
@@ -1852,6 +1886,34 @@ internal fun MainAppContent(
                         )
                     }
                 }
+                entry<MangaBrowseRoute> { route ->
+                    val onBack = rememberGuardedPopBackStack(navController, route)
+                    VyseMangaHost(onBackClick = onBack)
+                }
+
+                entry<MusicRoute> { route ->
+                    val onBack = rememberGuardedPopBackStack(navController, route)
+                    VyseMusicHost(onBackClick = onBack)
+                }
+
+                entry<MusicPlayerRoute> { route ->
+                    val onBack = rememberGuardedPopBackStack(navController, route)
+                    VyseMusicPlayerHost(onBackClick = onBack)
+                }
+
+                entry<AudiobooksRoute> { route ->
+                    val onBack = rememberGuardedPopBackStack(navController, route)
+                    VyseAudiobooksHost(onBackClick = onBack)
+                }
+
+                entry<AudiobookDetailRoute> { route ->
+                    val onBack = rememberGuardedPopBackStack(navController, route)
+                    VyseAudiobookPlayerHost(
+                        bookId = route.bookId,
+                        onBackClick = onBack,
+                    )
+                }
+
                 entry<PlayerRoute>(
                     metadata = if (isIos) {
                         NavDisplay.transitionSpec {
@@ -2063,6 +2125,9 @@ internal fun MainAppContent(
                         onProfileSelected = onNavigationProfileSelected,
                         onAddProfileRequested = onSwitchProfile,
                         onBottomOverlayChanged = { settingsRouteBarOverlay = it },
+                        onOpenManga = { navController.navigate(MangaBrowseRoute) },
+                        onOpenMusic = { navController.navigate(MusicRoute) },
+                        onOpenAudiobooks = { navController.navigate(AudiobooksRoute) },
                     )
                 }
             }

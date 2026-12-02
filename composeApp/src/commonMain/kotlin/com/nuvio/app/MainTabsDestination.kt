@@ -17,7 +17,9 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -39,6 +41,8 @@ import com.nuvio.app.features.profiles.NuvioProfile
 import com.nuvio.app.features.profiles.ProfileSwitcherTab
 import com.nuvio.app.features.settings.NavBarStyle
 import com.nuvio.app.features.settings.ThemeSettingsRepository
+import com.nuvio.app.features.vysehost.VyseModulesNavTab
+import com.nuvio.app.features.vysehost.vyseModulesNavEnabled
 import com.kyant.backdrop.Backdrop
 import com.nuvio.app.core.ui.glass.nuvioBackdropSource
 import com.nuvio.app.core.ui.glass.rememberNuvioBackdrop
@@ -116,6 +120,10 @@ internal fun MainTabsDestination(
             onAddProfileRequested = onAddProfileRequested,
             backdrop = navBarBackdrop,
             defaultIconColorOverride = navBarDefaultIconColorOverride,
+            onOpenManga = tabActions.onOpenMangaClick,
+            onOpenMusic = tabActions.onOpenMusicClick,
+            onOpenAudiobooks = tabActions.onOpenAudiobooksClick,
+            popupBelowAnchor = floatingBarOnTop,
         )
 
         Scaffold(
@@ -132,6 +140,9 @@ internal fun MainTabsDestination(
                         onTabSelected = onTabSelected,
                         onProfileSelected = onProfileSelected,
                         onAddProfileRequested = onAddProfileRequested,
+                        onOpenManga = tabActions.onOpenMangaClick,
+                        onOpenMusic = tabActions.onOpenMusicClick,
+                        onOpenAudiobooks = tabActions.onOpenAudiobooksClick,
                     )
                 }
             },
@@ -177,6 +188,9 @@ internal fun MainTabsDestination(
                         onTabSelected = onTabSelected,
                         onProfileSelected = onProfileSelected,
                         onAddProfileRequested = onAddProfileRequested,
+                        onOpenManga = tabActions.onOpenMangaClick,
+                        onOpenMusic = tabActions.onOpenMusicClick,
+                        onOpenAudiobooks = tabActions.onOpenAudiobooksClick,
                     )
                 }
 
@@ -253,7 +267,13 @@ internal fun mainFloatingNavigationItems(
     onAddProfileRequested: () -> Unit,
     backdrop: Backdrop?,
     defaultIconColorOverride: Color? = null,
-): List<FloatingNavigationItem> = buildList {
+    onOpenManga: () -> Unit = {},
+    onOpenMusic: () -> Unit = {},
+    onOpenAudiobooks: () -> Unit = {},
+    popupBelowAnchor: Boolean = false,
+): List<FloatingNavigationItem> {
+    var modulesExpanded by remember { mutableStateOf(false) }
+    return buildList {
     add(
         FloatingNavigationItem(
             selected = highlightedTab == AppScreenTab.Home,
@@ -262,20 +282,42 @@ internal fun mainFloatingNavigationItems(
             label = stringResource(Res.string.compose_nav_home),
         ),
     )
-    add(
-        FloatingNavigationItem(
-            selected = highlightedTab == AppScreenTab.Search,
-            onClick = { onTabSelected(AppScreenTab.Search) },
-            drawable = Res.drawable.sidebar_search,
-            label = stringResource(Res.string.compose_nav_search),
-        ),
-    )
+    if (vyseModulesNavEnabled) {
+        add(
+            FloatingNavigationItem(
+                selected = false,
+                onClick = { modulesExpanded = !modulesExpanded },
+                label = "More",
+                triggersSelection = false,
+                content = { onClick, iconColorOverride ->
+                    VyseModulesNavTab(
+                        expanded = modulesExpanded,
+                        onExpandedChange = { modulesExpanded = it },
+                        onClick = onClick,
+                        onOpenManga = onOpenManga,
+                        onOpenMusic = onOpenMusic,
+                        onOpenAudiobooks = onOpenAudiobooks,
+                        popupBelowAnchor = popupBelowAnchor,
+                        iconColorOverride = iconColorOverride ?: defaultIconColorOverride,
+                    )
+                },
+            ),
+        )
+    }
     add(
         FloatingNavigationItem(
             selected = highlightedTab == AppScreenTab.Library,
             onClick = { onTabSelected(AppScreenTab.Library) },
             drawable = Res.drawable.sidebar_library,
             label = stringResource(Res.string.compose_nav_library),
+        ),
+    )
+    add(
+        FloatingNavigationItem(
+            selected = highlightedTab == AppScreenTab.Search,
+            onClick = { onTabSelected(AppScreenTab.Search) },
+            drawable = Res.drawable.sidebar_search,
+            label = stringResource(Res.string.compose_nav_search),
         ),
     )
     if (showLiveTv) {
@@ -306,6 +348,7 @@ internal fun mainFloatingNavigationItems(
             },
         ),
     )
+    }
 }
 
 @Composable
@@ -315,8 +358,12 @@ internal fun MainClassicNavigationBar(
     onTabSelected: (AppScreenTab) -> Unit,
     onProfileSelected: (NuvioProfile) -> Unit,
     onAddProfileRequested: () -> Unit,
+    onOpenManga: () -> Unit = {},
+    onOpenMusic: () -> Unit = {},
+    onOpenAudiobooks: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
+    var modulesExpanded by remember { mutableStateOf(false) }
     NuvioClassicNavigationBar(modifier) {
         NavItem(
             selected = highlightedTab == AppScreenTab.Home,
@@ -324,17 +371,34 @@ internal fun MainClassicNavigationBar(
             icon = Icons.Filled.Home,
             contentDescription = stringResource(Res.string.compose_nav_home),
         )
-        NavItem(
-            selected = highlightedTab == AppScreenTab.Search,
-            onClick = { onTabSelected(AppScreenTab.Search) },
-            icon = Res.drawable.sidebar_search,
-            contentDescription = stringResource(Res.string.compose_nav_search),
-        )
+        if (vyseModulesNavEnabled) {
+            NavItem(
+                selected = false,
+                onClick = { modulesExpanded = !modulesExpanded },
+                label = "More",
+            ) {
+                VyseModulesNavTab(
+                    expanded = modulesExpanded,
+                    onExpandedChange = { modulesExpanded = it },
+                    onClick = { modulesExpanded = !modulesExpanded },
+                    onOpenManga = onOpenManga,
+                    onOpenMusic = onOpenMusic,
+                    onOpenAudiobooks = onOpenAudiobooks,
+                    popupBelowAnchor = false,
+                )
+            }
+        }
         NavItem(
             selected = highlightedTab == AppScreenTab.Library,
             onClick = { onTabSelected(AppScreenTab.Library) },
             icon = Res.drawable.sidebar_library,
             contentDescription = stringResource(Res.string.compose_nav_library),
+        )
+        NavItem(
+            selected = highlightedTab == AppScreenTab.Search,
+            onClick = { onTabSelected(AppScreenTab.Search) },
+            icon = Res.drawable.sidebar_search,
+            contentDescription = stringResource(Res.string.compose_nav_search),
         )
         if (showLiveTv) {
             NavItem(
@@ -367,6 +431,9 @@ internal fun BoxScope.SettingsRouteNavigationBar(
     onProfileSelected: (NuvioProfile) -> Unit,
     onAddProfileRequested: () -> Unit,
     onBottomOverlayChanged: (Dp) -> Unit,
+    onOpenManga: () -> Unit = {},
+    onOpenMusic: () -> Unit = {},
+    onOpenAudiobooks: () -> Unit = {},
 ) {
     val style by remember { ThemeSettingsRepository.navBarStyle }.collectAsStateWithLifecycle()
     val glowEnabled by ThemeSettingsRepository.navBarGlowEnabled.collectAsStateWithLifecycle()
@@ -393,6 +460,9 @@ internal fun BoxScope.SettingsRouteNavigationBar(
                 onTabSelected = onTabSelected,
                 onProfileSelected = onProfileSelected,
                 onAddProfileRequested = onAddProfileRequested,
+                onOpenManga = onOpenManga,
+                onOpenMusic = onOpenMusic,
+                onOpenAudiobooks = onOpenAudiobooks,
                 modifier = Modifier.align(Alignment.TopCenter),
             )
         }
@@ -408,6 +478,9 @@ internal fun BoxScope.SettingsRouteNavigationBar(
                     onTabSelected = onTabSelected,
                     onProfileSelected = onProfileSelected,
                     onAddProfileRequested = onAddProfileRequested,
+                    onOpenManga = onOpenManga,
+                    onOpenMusic = onOpenMusic,
+                    onOpenAudiobooks = onOpenAudiobooks,
                 )
             }
         }
@@ -423,6 +496,10 @@ internal fun BoxScope.SettingsRouteNavigationBar(
                     onAddProfileRequested = onAddProfileRequested,
                     backdrop = backdrop,
                     defaultIconColorOverride = defaultIconColorOverride,
+                    onOpenManga = onOpenManga,
+                    onOpenMusic = onOpenMusic,
+                    onOpenAudiobooks = onOpenAudiobooks,
+                    popupBelowAnchor = onTop,
                 ),
                 modifier = Modifier.align(if (onTop) Alignment.TopCenter else Alignment.BottomCenter),
                 scrollState = if (style == NavBarStyle.COMPACT) {

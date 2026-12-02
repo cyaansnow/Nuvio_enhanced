@@ -51,6 +51,11 @@ internal val navigationSavedStateConfiguration = SavedStateConfiguration {
             subclass(StreamRoute::class, StreamRoute.serializer())
             subclass(CatalogRoute::class, CatalogRoute.serializer())
             subclass(PlayerRoute::class, PlayerRoute.serializer())
+            subclass(MangaBrowseRoute::class, MangaBrowseRoute.serializer())
+            subclass(MusicRoute::class, MusicRoute.serializer())
+            subclass(MusicPlayerRoute::class, MusicPlayerRoute.serializer())
+            subclass(AudiobooksRoute::class, AudiobooksRoute.serializer())
+            subclass(AudiobookDetailRoute::class, AudiobookDetailRoute.serializer())
         }
     }
 }

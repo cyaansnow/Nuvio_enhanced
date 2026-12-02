@@ -135,7 +135,9 @@ internal fun JellyTabTargets(
             val visualIndex = visualNavIndex(index, items.size, isRtl)
             val onClick = {
                 JellySelectionSource.lastDragCommit = null
-                motion.select(visualIndex)
+                if (item.triggersSelection) {
+                    motion.select(visualIndex)
+                }
                 item.onClick()
             }
             Box(
