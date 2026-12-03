@@ -3,14 +3,22 @@ package com.nuvio.app.features.audio
 import android.content.Context
 import android.net.ConnectivityManager
 import android.net.Network
+import androidx.annotation.OptIn
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
+import androidx.media3.common.util.UnstableApi
+import androidx.media3.database.StandaloneDatabaseProvider
+import androidx.media3.datasource.DataSource
 import androidx.media3.datasource.DefaultHttpDataSource
+import androidx.media3.datasource.cache.CacheDataSource
+import androidx.media3.datasource.cache.LeastRecentlyUsedCacheEvictor
+import androidx.media3.datasource.cache.SimpleCache
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
+import java.io.File
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -44,6 +52,16 @@ internal actual object AudioPlaybackEngine {
     private var networkCallbackRegistered = false
     @Volatile
     private var activeNetwork: Network? = null
+    private var mediaCache: SimpleCache? = null
+
+    @OptIn(UnstableApi::class)
+    private fun ensureMediaCache(context: Context): SimpleCache {
+        mediaCache?.let { return it }
+        val cacheDir = File(context.cacheDir, "nuvio_audio_cache")
+        val evictor = LeastRecentlyUsedCacheEvictor(150L * 1024L * 1024L)
+        return SimpleCache(cacheDir, evictor, StandaloneDatabaseProvider(context))
+            .also { mediaCache = it }
+    }
 
     fun initialize(context: Context) {
         val ctx = context.applicationContext
@@ -155,10 +173,11 @@ internal actual object AudioPlaybackEngine {
                 override fun onPlayerError(error: PlaybackException) {
                     android.util.Log.e("AudioPlaybackEngine", "Playback error for ${_state.value.currentTrack?.id}", error)
                     val track = _state.value.currentTrack
+                    val willRecover = track != null && onErrorListener != null
                     _state.update {
                         it.copy(
                             isPlaying = false,
-                            isBuffering = false,
+                            isBuffering = willRecover,
                             errorMessage = error.message ?: "Audio playback failed.",
                         )
                     }
@@ -198,10 +217,14 @@ internal actual object AudioPlaybackEngine {
         }
 
         val exo = ensurePlayer() ?: return
+        val ctx = appContext ?: return
         val httpFactory = DefaultHttpDataSource.Factory()
             .setAllowCrossProtocolRedirects(true)
+            .setConnectTimeoutMs(15_000)
+            .setReadTimeoutMs(15_000)
             .setDefaultRequestProperties(track.headers)
-        val mediaSource = DefaultMediaSourceFactory(httpFactory)
+        val dataSourceFactory = buildCacheDataSourceFactory(ctx, httpFactory)
+        val mediaSource = DefaultMediaSourceFactory(dataSourceFactory)
             .createMediaSource(MediaItem.fromUri(track.streamUrl))
 
         exo.setMediaSource(mediaSource)
@@ -265,9 +288,27 @@ internal actual object AudioPlaybackEngine {
         }
     }
 
+    @OptIn(UnstableApi::class)
+    private fun buildCacheDataSourceFactory(
+        context: Context,
+        upstreamFactory: DefaultHttpDataSource.Factory,
+    ): DataSource.Factory {
+        val cache = runCatching { ensureMediaCache(context) }.getOrNull() ?: return upstreamFactory
+        return CacheDataSource.Factory()
+            .setCache(cache)
+            .setUpstreamDataSourceFactory(upstreamFactory)
+            .setFlags(CacheDataSource.FLAG_IGNORE_CACHE_ON_ERROR)
+    }
+
+    internal fun markRecoveryFailed() {
+        _state.update { it.copy(isPlaying = false, isBuffering = false) }
+        syncNowPlaying()
+    }
+
     actual fun stop() {
         stopTicker()
         player?.stop()
+        player?.clearMediaItems()
         nowPlayingController?.release()
         nowPlayingController = null
         _state.value = AudioPlaybackState()

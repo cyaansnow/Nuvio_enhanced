@@ -302,7 +302,12 @@ internal class AudioNowPlayingController(
             isPlaying = isPlaying,
             artwork = artworkNotificationIcon?.takeIf { !it.isRecycled },
         )
-        AudioPlaybackService.publish(appContext, notification, isPlaying = isPlaying)
+        AudioPlaybackService.publish(
+            context = appContext,
+            notification = notification,
+            isPlaying = isPlaying,
+            keepForeground = isPlaying || isBuffering,
+        )
     }
 
     private fun hideNotification() {

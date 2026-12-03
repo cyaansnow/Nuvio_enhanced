@@ -594,12 +594,21 @@ internal object VyseAudioPlaybackController : AudioPlaybackController {
             return
         }
 
-        val maxRetries = if (currentTrackStarted) 2 else 1
+        val maxRetries = if (currentTrackStarted) 4 else 2
         if (troubleRetriesForTrack < maxRetries) {
             troubleRetriesForTrack++
+            val attempt = troubleRetriesForTrack
             cacheInvalidator?.invoke(trackId)
             recoveryJob?.cancel()
+            _state.update { it.copy(isPlaying = false, errorMessage = null) }
             recoveryJob = scope.launch {
+                val backoffMs = when (attempt) {
+                    1 -> 1_500L
+                    2 -> 3_000L
+                    3 -> 5_000L
+                    else -> 8_000L
+                }
+                delay(backoffMs)
                 val resolver = lazyTrackResolver
                 val resolved = if (resolver != null) {
                     try {
@@ -634,6 +643,7 @@ internal object VyseAudioPlaybackController : AudioPlaybackController {
     private fun handleUnrecoverableTrackFailure() {
         failStreak++
         if (failStreak >= MAX_FAIL_STREAK) {
+            AudioPlaybackEngine.markRecoveryFailed()
             _state.update {
                 it.copy(
                     isPlaying = false,
