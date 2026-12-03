@@ -5,50 +5,66 @@
   <h1>Nuvio Enhanced</h1>
 
   <p>
-    An unofficial fork of <a href="https://github.com/NuvioMedia/NuvioMobile">Nuvio Mobile</a> that keeps pace with
-    upstream and adds the features and platform polish on top of it.
+    An unofficial fork of <a href="https://github.com/luqmanfadlli/NuvioMobile-Enhanced">NuvioMobile-Enhanced</a>
+    (<code>1.1.0-beta.4</code>), which itself builds on <a href="https://github.com/NuvioMedia/NuvioMobile">Nuvio Mobile</a>.
+    Adds integrated Manga, Music, and Audiobooks modules along with a streamlined navigation bar.
     <br /><br />
     Bring your own sources. Nuvio turns them into a library with artwork, ratings, subtitles, and your place saved on every screen.
   </p>
 
   <p>
-    <a href="https://github.com/luqmanfadlli/NuvioMobile-Enhanced/releases/latest">Releases</a> ·
-    <a href="https://github.com/NuvioMedia/NuvioMobile">Upstream project</a> ·
+    <a href="https://github.com/cyaansnow/Nuvio_enhanced/releases/latest">Releases</a> ·
+    <a href="https://github.com/luqmanfadlli/NuvioMobile-Enhanced">NuvioMobile-Enhanced</a> ·
+    <a href="https://github.com/NuvioMedia/NuvioMobile">Upstream (NuvioMobile)</a> ·
     <a href="https://nuvio.tv">nuvio.tv</a> ·
     <a href="https://nuvio.tv/support">Support Nuvio</a>
   </p>
 
 </div>
 
-> **Unofficial.** This fork is not affiliated with or supported by the Nuvio team. Please report bugs you find here to
-> **this** repository, not upstream — unless you can reproduce them on an official build too.
+> **Unofficial.** This fork is not affiliated with or supported by the Nuvio team or NuvioMobile-Enhanced. Please report bugs you find here to
+> **this** repository, not upstream — unless you can reproduce them on their builds too.
 
 ---
 
 ## Install
 
-### iOS — AltStore / SideStore
-
-Add this source, then install **Nuvio Enhanced** from it:
-
-```
-https://github.com/luqmanfadlli/NuvioMobile-Enhanced/raw/refs/heads/enhanced/store.json
-```
-or grab the IPA from [the latest release](https://github.com/luqmanfadlli/NuvioMobile-Enhanced/releases/latest).
-
-#### Beta builds
-
-Pre-release builds have their own source. Add it instead of the stable one if you want to try new features early:
-
-```
-https://github.com/luqmanfadlli/NuvioMobile-Enhanced/raw/refs/heads/enhanced/store-beta.json
-```
-
-Both sources install the same app, so use only one of them on a device. Beta IPAs are also attached to the [pre-releases](https://github.com/luqmanfadlli/NuvioMobile-Enhanced/releases).
-
 ### Android
 
-Grab the APK from [the latest release](https://github.com/luqmanfadlli/NuvioMobile-Enhanced/releases/latest). Beta APKs are on the [pre-releases](https://github.com/luqmanfadlli/NuvioMobile-Enhanced/releases).
+Grab the APK from [the latest release](https://github.com/cyaansnow/Nuvio_enhanced/releases/latest). Beta APKs are on the [pre-releases](https://github.com/cyaansnow/Nuvio_enhanced/releases).
+
+### iOS
+
+Grab the IPA from [the latest release](https://github.com/cyaansnow/Nuvio_enhanced/releases/latest) or [pre-releases](https://github.com/cyaansnow/Nuvio_enhanced/releases) and sideload via AltStore / SideStore.
+
+---
+
+## What this fork adds
+
+Added on top of [NuvioMobile-Enhanced](https://github.com/luqmanfadlli/NuvioMobile-Enhanced) (`1.1.0-beta.4`):
+
+### Manga
+
+- **WeebCentral** — browse, search, and read manga chapters powered by WeebCentral.
+- **Reactive reading history & favorites** — reading progress and favorites update reactively across the app.
+- **Reader fit & mode persistence** — your selected page fit and reading mode are saved and restored across sessions.
+
+### Music
+
+- **YouTube Music** — browse home shelves, search, start radio queues, and open artist pages.
+- **Lazy `yt:` stream resolution & recovery** — resolves `yt:` streams on demand with automatic recovery for `403` responses and network switches.
+- **Synced lyrics (LRCLIB)** — UI-interpolated time-synced lyrics fetched from LRCLIB.
+- **Background playback & media notification** (`AudioPlaybackService`) — persistent media notification with album art and playback controls; tapping the notification opens the player.
+
+### Audiobooks
+
+- **Chapter resume** — saves and resumes your exact chapter and playback position.
+- **"End of chapter" sleep timer** — stop playback automatically when the current chapter finishes.
+- **Isolated playback state** — playback speed and repeat settings stay independent from Music.
+
+### Navigation
+
+- **`More` module selector** — click-to-expand `More` module selector in the 5-tab bar (`Home`, `More`, `Library`, `Search`, `Profile`), replacing the standalone `Read` and `Anime` tabs.
 
 ---
 
@@ -226,9 +242,8 @@ Upstream Nuvio has no Live TV. This fork adds the whole feature.
 ## Build from source
 
 ```bash
-git clone https://github.com/luqmanfadlli/NuvioMobile-Enhanced.git
-cd NuvioMobile-Enhanced
-git checkout enhanced
+git clone https://github.com/cyaansnow/Nuvio_enhanced.git
+cd Nuvio_enhanced
 ```
 
 ### Android
@@ -269,8 +284,8 @@ git merge upstream/cmp-rewrite
 
 ## Credits
 
-Nuvio is built by [NuvioMedia](https://github.com/NuvioMedia) — all credit for the app itself belongs to them and its
-contributors. This repository only adds to their work. If you enjoy Nuvio, [support the upstream project](https://nuvio.tv/support).
+- [NuvioMedia/NuvioMobile](https://github.com/NuvioMedia/NuvioMobile) — Nuvio is built by [NuvioMedia](https://github.com/NuvioMedia) and its contributors. If you enjoy Nuvio, [support the upstream project](https://nuvio.tv/support).
+- [luqmanfadlli/NuvioMobile-Enhanced](https://github.com/luqmanfadlli/NuvioMobile-Enhanced) — this fork builds on `NuvioMobile-Enhanced` (`1.1.0-beta.4`) and all of its upstream enhancements.
 
 ## License
 
