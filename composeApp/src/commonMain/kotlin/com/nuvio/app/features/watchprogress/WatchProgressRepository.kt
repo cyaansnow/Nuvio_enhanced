@@ -1,5 +1,6 @@
 package com.nuvio.app.features.watchprogress
 
+import com.nuvio.app.features.watching.sync.isNuvioSyncEligible
 import co.touchlab.kermit.Logger
 import com.nuvio.app.core.auth.AuthRepository
 import com.nuvio.app.core.auth.AuthState
@@ -1232,6 +1233,7 @@ object WatchProgressRepository {
             if (locallyRemovedEntries.isNotEmpty()) persist()
             publish()
             if (entriesToRemove.isNotEmpty()) {
+                pushDeleteToServer(entriesToRemove)
                 syncScope.launch {
                     removeProviderProgress(provider, entriesToRemove, "clear playback progress")
                 }
@@ -1275,6 +1277,7 @@ object WatchProgressRepository {
             provider.applyOptimisticRemoval(entriesToRemove)
             if (locallyRemovedEntries.isNotEmpty()) persist()
             publish()
+            pushDeleteToServer(entriesToRemove)
             syncScope.launch {
                 removeProviderProgress(provider, entriesToRemove, "remove playback progress")
             }
@@ -1426,6 +1429,13 @@ object WatchProgressRepository {
             ContinueWatchingPreferencesRepository.removeDismissedNextUpKeysForContent(entry.parentMetaId)
         }
 
+        if (syncRemote && progressProvider == null && entry.isCompleted && entry.durationMs <= 0L) {
+            // No duration to sync (MX Player completion): record it like "Mark as watched".
+            clearProgress(videoId = entry.videoId, parentMetaId = entry.parentMetaId)
+            WatchingActions.onProgressEntryUpdated(entry)
+            return
+        }
+
         upsertLocalEntry(entry)
         markProgressDirty(entry)
         progressProvider?.applyOptimisticProgress(entry)
@@ -1491,6 +1501,7 @@ object WatchProgressRepository {
 
     private fun pushScrobbleToServer(entry: WatchProgressEntry, profileId: Int) {
         if (ServerItemRef.isServerId(entry.parentMetaId)) return
+        if (!entry.isNuvioSyncEligible()) return
         val operationGeneration = profileGeneration.takeIf { profileId == currentProfileId }
         accountScopeSnapshot().launch {
             runCatching {
@@ -1507,8 +1518,7 @@ object WatchProgressRepository {
     }
 
     private fun pushDeleteToServer(entries: Collection<WatchProgressEntry>) {
-        if (activeSource.providerId != null) return
-        val entries = entries.filterNot { ServerItemRef.isServerId(it.parentMetaId) }
+        val entries = entries.filter { !ServerItemRef.isServerId(it.parentMetaId) && it.isNuvioSyncEligible() }
         val profileId = currentProfileId
         accountScopeSnapshot().launch {
             runCatching {
@@ -1838,6 +1848,8 @@ object WatchProgressRepository {
     fun isDroppedShow(contentId: String): Boolean {
         return activeProgressProvider()?.isHiddenFromProgress(contentId) == true
     }
+
+    fun showIdSiblings(): Map<String, Set<String>> = activeProgressProvider()?.showIdSiblings().orEmpty()
 
     fun activeProviderOwnsCompletedHistoryProjection(): Boolean =
         activeProgressProvider()?.ownsCompletedHistoryProjection == true
